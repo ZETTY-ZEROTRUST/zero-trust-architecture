@@ -1,0 +1,52 @@
+name: zetty-policy-finance
+
+services:
+  postgres:
+    image: postgres:17
+
+    environment:
+      POSTGRES_DB: zetty_backend
+      POSTGRES_USER: zetty_admin
+      POSTGRES_PASSWORD: "12345"
+
+    ports:
+      - "127.0.0.1:15432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zetty_admin -d zetty_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  nginx:
+    image: nginx:1.30.9-alpine
+    ports:
+      - "127.0.0.1:${ZETTY_NGINX_PORT:-8080}:80"
+    environment:
+      ZETTY_BACKEND_UPSTREAM: "${ZETTY_BACKEND_UPSTREAM:-host.docker.internal:8082}"
+      NGINX_ENVSUBST_FILTER: "^ZETTY_BACKEND_UPSTREAM$$"
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:-./logs}/nginx"
+        target: /var/log/zetty
+    networks:
+      - default
+      - grafana_proxy
+
+networks:
+  grafana_proxy:
+    name: zetty-grafana-proxy
+    external: true
+
+volumes:
+  postgres_data:
