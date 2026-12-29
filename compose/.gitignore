@@ -1,2 +1,10 @@
 .secrets/
 tls/
+
+# Local Compose environment and logs
+/.env
+/.env.local
+/logs/
+/dev/.env
+/dev/.env.local
+/dev/logs/
