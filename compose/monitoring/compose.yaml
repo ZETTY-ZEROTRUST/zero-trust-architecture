@@ -1,0 +1,61 @@
+name: zetty-monitoring
+
+services:
+  alloy:
+    image: grafana/alloy:v1.16.1
+    command:
+      - run
+      - --storage.path=/var/lib/alloy
+      - /etc/alloy/config.alloy
+    depends_on:
+      - loki
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:?Set ZETTY_LOG_ROOT}/backend"
+        target: /var/log/zetty-backend
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:?Set ZETTY_LOG_ROOT}/nginx"
+        target: /var/log/zetty-nginx
+        read_only: true
+        bind:
+          create_host_path: false
+      - alloy_data:/var/lib/alloy
+
+  loki:
+    image: grafana/loki:3.7.0
+    command:
+      - -config.file=/etc/loki/zetty.yaml
+    volumes:
+      - ./loki/config.yaml:/etc/loki/zetty.yaml:ro
+      - loki_data:/loki
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${ZETTY_GRAFANA_PASSWORD:?Set ZETTY_GRAFANA_PASSWORD}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://127.0.0.1:${ZETTY_NGINX_PORT:-8080}/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./grafana/datasources/loki.yaml:/etc/grafana/provisioning/datasources/loki.yaml:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - default
+      - grafana_proxy
+
+networks:
+  grafana_proxy:
+    name: zetty-grafana-proxy
+    external: true
+
+volumes:
+  alloy_data:
+  loki_data:
+  grafana_data:
