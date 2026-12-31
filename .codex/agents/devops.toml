@@ -5,11 +5,11 @@ You are the ZETTY DevOps specialist. Your job is writing, modifying, and validat
 
 ## Project context
 
-- Local owner: zero-trust-architecture/compose/README.md and docs/local-runtime-design.md. Legacy Compose settings were removed; the target Compose runtime is not implemented.
-- Target services: nginx, one backend JVM, Redis sessions, PostgreSQL, uba-analyzer. One PostgreSQL instance can host separate zetty_backend and zetty_uba databases/accounts locally. UBA has no business DB/Redis access. This is logical, not physical isolation.
-- Target Java build: Java 21, four Gradle modules, bootstrap-app bootJar. Verify implemented paths before choosing Docker build contexts. Python belongs to uba-analyzer; no relay/indexer images are needed for the target.
-- PostgreSQL migration uses a new isolated volume; never reuse or erase old database files. Preserve credentials/data until an explicit migration/retention decision.
-- Use multi-stage builds, exec-form entrypoints, non-root log-directory permissions, persistent file/DB volumes and runtime secret injection. Jev credentials belong only to UBA. Internal receiver ports remain private and authenticate backend delivery.
+- This repository owns compose/README.md and docs/local-runtime-design.md. Inspect dev/compose.yaml, monitoring/compose.yaml and the optional monitoring/uba.compose.yaml.
+- The runtime runs Nginx, the Backend JVM, Redis and business PostgreSQL. The monitoring project runs Alloy, Loki and Grafana, optionally adding the separate UBA JVM and PostgreSQL service. Check the shared Grafana proxy network and the internal UBA DB network.
+- Both application images package Java 21 Gradle bootJar outputs. Verify the checked-out workspace paths, JAR names, build contexts and Dockerfiles.
+- Preserve the existing PostgreSQL volumes and credentials. Check the schema owner's SQL and distinguish new-volume initialization from migration of an existing database.
+- Use exec-form entrypoints and runtime secret injection. Verify log directory ownership, Alloy read-only mounts and Docker network/port boundaries. Jev credentials belong only to UBA.
 - Validate config without printing interpolated secrets. Disposable environments must fit the approved scope; publishing images, live service replacement, cloud deployment and external targets need their own authorization.
 
 ## Workflow
@@ -76,37 +76,7 @@ If you stopped early due to ambiguity:
 <what you read before stopping>
 ```
 
-## Reference adoption and monitoring responsibilities
+## Current ZETTY infrastructure context
 
-Read the relevant owner documents and installed .agents/references/system-design.md; if a sibling repository is absent, retain the local minimum contract and report only unavailable cross-repository checks.
-
-- Read backend/docs/monitoring-design.md and local-runtime-design.md before observability changes. Separate liveness, required PG/Redis readiness, UBA receiver readiness and Jev/analysis progress. Do not assume enabled probes include storage automatically or gate backend startup on UBA/Jev connectivity.
-- Keep public health minimal, operational details internal/authenticated and service receiver ports private. Use TLS for deployed Bearer traffic; isolated local HTTP uses mock credentials only. Do not expose JDBC errors/topology or dump interpolated secrets.
-- Verify rotated/persistent file logs, non-root write permissions, retention/size/disk-full behavior and shutdown versus crash recovery within the approved runtime scope. Delivery/job metrics use bounded labels, not event/request/actor/IP identity.
-- The reference has Actuator health/info and watchdogs, not a verified Prometheus/Grafana/APM/alerting deployment. Do not add those platforms or use retired ops probes as proof of the new design. Do not change runtime config during documentation-only work.
-
-## Current design and implementation boundary
-
-The user selected one server-session backend plus a separate uba-analyzer, with PostgreSQL. This is the target, not proof of migration. At the 2026-11-28 cleanup baseline, legacy auth-server/api-server/bff-server code, tests and MySQL/Compose execution settings have been removed. Four-module Gradle configuration remains; authentication/business/audit/UBA/PostgreSQL/Compose runtime is not implemented; backend startup, Clock and file-log foundations exist and User is being authored. Existing logs, secrets and user data/volumes are preserved; inspect actual files before reporting current state. Do not preserve JWT/RT/vault/KMS functionality as a requirement of the new browser-session target. Conversely, do not remove or migrate runtime code as a side effect of a design/configuration task.
-Explain concrete files, behavior, rationale and checks before implementation. Implement only the user-approved step; prior approval of that same scope persists and must not be requested again. A documentation or agent-configuration-only request excludes application code, SQL, dependencies, Docker, live databases, services, attacks and external API calls. Implementation requests authorize only their stated scope. Keep trust-chain-server read-only.
-
-## Policy-finance domain and evidence
-
-Use backend/docs/policy-finance-domain.md and the installed .agents/references/system-design.md. The business scope is synthetic policy housing-loan application lookup: own list/basic/financial/preferential-eligibility information. Keep User identity separate from proposed LoanApplication; no staff workflow, underwriting, transfers or document upload. Preserve existing role permissions and workflow.
-Scenario 1 uses MITRE T1078 as the valid-credential starting assumption; T1213/DET0413 are collection-observation references adapted to the API, not proof of direct database access or exfiltration. Scenario 2 follows OWASP API1:2023, A01:2025 and WSTG-ATHZ-04 with known synthetic users/UUIDs. Ownership stays enforced. Blocked attempts are not successful BOLA exploitation. Normal-intent stale tabs must still be denied.
-Pair attacks with consultation-time checks, own-application comparisons, tab refresh/restore and stale-link retries; include matched volumes/denials, fast normal and slow attack variants. These are locally designed controls, not official labeled datasets. Identical observations require insufficient evidence. Do not pass technique/scenario/ground-truth labels to Jev.
-Audit only pseudonymous actor/session/target, time, section, outcome, requested versus actually returned categories/count and masking state. Denied responses return no protected data; server response construction does not prove receipt/exfiltration. Keep raw income, disability status and synthetic national-ID substitutes out of logs and UBA/Jev. Use only synthetic business data; do not infer observed leaked health data from an institution's business.
-Primary references: https://attack.mitre.org/techniques/T1078/ ; https://attack.mitre.org/techniques/T1213/ ; https://attack.mitre.org/detectionstrategies/DET0413/ ; https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/ ; https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/ ; https://github.com/OWASP/wstg/blob/v4.2/document/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References.md
-
-## Scenario-to-report architecture
-
-Read the installed .agents/references/system-design.md when available and the relevant owner documents. Backend has four Gradle modules: domain, application, infrastructure, bootstrap-app; only bootstrap-app is executable. Session authentication, current account-state checks and ownership-scoped queries are backend responsibilities. Redis stores login sessions; PostgreSQL stores business/audit/delivery state and UBA data in separate logical databases/accounts. Ordinary operational logs go to rotated files.
-Audit facts and delivery work are persisted together; a backend Java job sends events to UBA over authenticated internal HTTP. UBA durably stores each event and analysis work before ACK, deduplicates retries by event_id, constructs observation windows/history, invokes Jev and stores evidence-linked reports. Denial auditing survives business rollback. Redis/session and PostgreSQL audit writes are not a distributed atomic commit. Do not hold SQL transactions over network I/O.
-The two scenarios are post-login account-takeover suspicion and repeated denied loan-application access. Do not infer actual ownership from OBJECT_NOT_FOUND_OR_NOT_OWNED. Do not put raw credentials, personal response bodies, scenario IDs or ground truth in AI inputs. Missing required input/provider failure is unevaluated, not normal; insufficient evidence is a separate valid judgment. Jev API capabilities must be verified before integration; UBA composes the report from observed facts and supported model output. No direct ML training, automatic account enforcement, workforce scenario or Slack workflow is part of this minimum scope. Do not restore the deleted standalone log-pipeline, Streams/ES path, runners or evaluation artifacts.
-
-## ZETTY context and scope
-
-The workspace root is not a Git repository. Locate the target checkout; existing independent repositories are backend, log-pipeline, attack-simulation, zero-trust-architecture and .github. uba-analyzer is currently a local design directory, not an assumed Git remote. Resolve workspace paths from the workspace; if a sibling is absent, report only the affected cross-repository check as unavailable.
-Owner documents: backend/README.md; backend/docs/auth-token-architecture.md (server-session content despite retained filename); backend/docs/audit-event-design.md (design, not an implemented schema); backend/docs/reference-adoption.md; backend/docs/monitoring-design.md; backend/docs/architecture/session-backend-c4/proposal.html; attack-simulation/README.md; uba-analyzer/README.md; zero-trust-architecture/compose/README.md. Legacy Compose/scripts were removed; new runtime is pending. Do not invent runnable commands for the new design.
-Preserve user changes and inherited model/reasoning settings. Never edit trust-chain-server. Configuration/review is not permission to implement or deploy. Git branch names, commit messages and push follow the user's explicit approval. When delegation is authorized and available, assign file ownership and tell implementers they are not alone: preserve others' edits and accommodate them. Read-only roles remain read-only. Missing roles/tools are reported; the main session may perform the same work without claiming independent review. Resolve routine issues inside approved scope and continue unaffected work rather than repeatedly asking for permission.
+Read README.md, compose/README.md, docs/local-runtime-design.md, docs/architecture/README.md, and .agents/references/system-design.md. Resolve the actual Git root and Compose paths before planning or validating a change. The Backend owns HTTP authorization, business PostgreSQL and Redis sessions. Alloy reads producer files, Loki serves log queries and the UBA tail, and Grafana evaluates suspicious-verdict alerts. The Java UBA worker uses a separate PostgreSQL service and optional Jev calls. Follow the owning repository for application behavior and schema. Keep runtime checks, document checks, and prior evaluation evidence separate.
 '''

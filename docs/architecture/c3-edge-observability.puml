@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Component>
+skinparam defaultFontName Malgun Gothic
+skinparam backgroundColor white
+skinparam shadowing false
+title C3 · 프록시 라우팅과 로그 수집·관제 컴포넌트
+LAYOUT_TOP_DOWN()
+UpdateElementStyle("external_container", $bgColor="#576574", $fontColor="#FFFFFF")
+UpdateElementStyle("external_container_db", $bgColor="#576574", $fontColor="#FFFFFF")
+
+Container_Ext(browser, "로컬 브라우저", "HTTP", "API 및 관제 UI")
+Container_Ext(backend, "Backend", "Spring Boot", "API와 보안·운영 로그")
+Container_Ext(uba, "UBA Worker", "선택 컨테이너", "운영 기록과 의심 판정 WARN")
+ContainerDb_Ext(loki, "Loki", "TSDB / 파일 저장", "push로 적재하고 LogQL과 tail 제공")
+
+Container_Boundary(edge, "Nginx · default.conf.template") {
+  Component(api, "API 프록시", "location /", "Backend로 전달, 관측 주소와 전달 주장값 구분")
+  Component(ui, "Grafana 프록시", "location /grafana/", "8080의 하위 경로로 Grafana 전달")
+  Component(edge_log, "JSON 접근 로그", "log_format zetty_access", "edge_request_id와 업스트림 request_id 기록")
+}
+
+Container_Boundary(collector, "Alloy · config.alloy") {
+  Component(access, "접근·보안 파일", "access_and_security", "Nginx JSONL과 Backend 보안 로그 수집")
+  Component(ops, "Backend 운영 파일", "spring_operations", "멀티라인 스택 트레이스 병합")
+  Component(uba_log, "UBA 운영·탐지 파일", "uba_operations / uba_detection", "스트림을 분리해 각 줄을 수집")
+  Component(push, "Loki 전달", "loki.write.local", "Loki /loki/api/v1/push")
+}
+
+Container_Boundary(insight, "Grafana · provisioning") {
+  Component(explore, "Explore", "ZETTY Loki 데이터소스", "요청과 판정 로그 검색")
+  Component(alert, "Alerting", "UBA suspicious verdict", "5분간의 의심 탐지 결과를 20초 간격으로 평가")
+}
+
+Rel_D(browser, api, "API 요청")
+Rel_D(browser, ui, "관제 UI 요청")
+Rel_D(api, backend, "API 전달")
+Rel_D(ui, explore, "UI 전달")
+Rel_D(api, edge_log, "업스트림 응답 ID 제공")
+Rel_D(edge_log, access, "접근 파일")
+Rel_D(backend, access, "보안 파일")
+Rel_D(backend, ops, "운영 파일")
+Rel_D(uba, uba_log, "운영·탐지 파일")
+Rel_D(access, push, "JSON 로그 전달")
+Rel_D(ops, push, "운영 로그 전달")
+Rel_D(uba_log, push, "운영·탐지 로그 전달")
+Rel_D(push, loki, "로그 적재")
+Rel_D(explore, loki, "조회")
+Rel_D(alert, loki, "경보 쿼리")
+@enduml

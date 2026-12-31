@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Container>
+skinparam defaultFontName Malgun Gothic
+skinparam backgroundColor white
+skinparam shadowing false
+title C2 · 로컬 Compose 서비스와 연결 경계
+LAYOUT_TOP_DOWN()
+UpdateElementStyle("external_system", $bgColor="#576574", $fontColor="#FFFFFF")
+
+Person(browser, "로컬 브라우저", "업무 API · Swagger · Grafana")
+Person(operator, "로컬 운영자", "업무 DB 및 분석 DB에 접속")
+System_Boundary(dev, "zetty-policy-finance · dev/compose.yaml") {
+  Container(nginx, "nginx", "Nginx · 127.0.0.1:8080", "API와 /grafana/ 요청 분기")
+  Container(backend, "backend", "Spring Boot · :80", "인증·인가 및 업무 API")
+  ContainerDb(pg, "postgres", "PostgreSQL · :5432", "업무 DB zetty_backend")
+  ContainerDb(redis, "redis", "Redis · :6379", "서버 세션")
+}
+System_Boundary(monitoring, "zetty-monitoring · monitoring/compose.yaml + uba.compose.yaml") {
+  Container(grafana, "grafana", "Grafana · :3000", "Explore 및 Alerting")
+  Container(alloy, "alloy", "Grafana Alloy", "공유 경로의 로그 파일 읽기")
+  ContainerDb(loki, "loki", "Loki · :3100", "로그 저장, push·query·tail")
+  Container(uba, "uba", "Java 21 Worker · 선택", "세션 행동 집계와 저장된 작업 판정")
+  ContainerDb(uba_db, "uba-db", "PostgreSQL · :5432", "분석 DB zetty_uba")
+}
+System_Ext(jev, "TypeSafe Jev", "외부 판정 서비스")
+
+Rel_D(browser, nginx, "로컬 HTTP")
+Rel_D(nginx, backend, "API와 Swagger", "개발 프로젝트 네트워크")
+Rel_R(nginx, grafana, "/grafana/ 프록시", "zetty-grafana-proxy")
+Rel_D(backend, pg, "신청·계정 데이터", "JDBC")
+Rel_L(backend, redis, "서버 세션")
+Rel_D(operator, pg, "업무 DB", "127.0.0.1:15432")
+Rel_D(operator, uba_db, "분석 DB", "127.0.0.1:25432")
+Rel_D(nginx, alloy, "접근 로그", "공유 파일")
+Rel_D(backend, alloy, "보안·운영 로그", "공유 파일")
+Rel_D(alloy, loki, "로그 적재", "HTTP push")
+Rel_D(grafana, loki, "로그 조회 및 알림 평가", "LogQL")
+Rel_R(loki, uba, "보안 로그", "WebSocket tail")
+Rel_L(uba, alloy, "운영·탐지 로그", "공유 파일")
+Rel_D(uba, uba_db, "작업·판정 저장", "내부 uba_database")
+Rel_D(uba, jev, "행동 집계 판정", "HTTPS · 활성화 시")
+@enduml

@@ -19,11 +19,11 @@ description: "ZETTY 테스트 실패를 원인 분석·수정·검토(최대 3�
 
 | 이름 | 역할 |
 |---|---|
-| 대상 구현자(`java-spring-coder` 또는 `python-pipeline-coder`) | 실패 원인 분석 + 코드 수정 |
+| 대상 구현자(`java-spring-coder` 또는 `devops`) | 실패 원인 분석과 승인 범위 수정 |
 | `codex-reviewer` | 수정 코드 독립 검토 |
 | `devops` | 필요한 로컬 Docker 이미지 재빌드 |
 
-설치된 `.codex/agents/`에서 역할을 확인합니다. 없는 역할·위임 도구는 주 세션이 해당 단계를 수행하고 독립 검토 미실행을 명시합니다. Compose 실패는 `devops`, Java는 `java-spring-coder`, Python은 `python-pipeline-coder`가 구현 담당입니다.
+설치된 `.codex/agents/`에서 역할을 확인합니다. 없는 역할·위임 도구는 주 세션이 해당 단계를 수행하고 독립 검토 미실행을 명시합니다. Compose와 수집 설정은 `devops`, Backend와 UBA의 Java 변경은 `java-spring-coder`가 담당합니다.
 
 ---
 
@@ -35,7 +35,7 @@ description: "ZETTY 테스트 실패를 원인 분석·수정·검토(최대 3�
 
 ### Iteration 시작
 
-**1-A. 대상 구현자(`java-spring-coder` 또는 `python-pipeline-coder`) 호출**
+**1-A. 대상 구현자(`java-spring-coder` 또는 `devops`) 호출**
 
 프롬프트에 포함할 것:
 - `사용자가 제공한 작업 내용`의 민감값을 제거한 실패 상세 (테스트 번호, 기대 HTTP 코드, 실제 HTTP 코드, 필요한 응답 요약)
@@ -48,7 +48,7 @@ description: "ZETTY 테스트 실패를 원인 분석·수정·검토(최대 3�
 
 프롬프트에 포함할 것:
 - 민감값을 제거한 실패 상세 (`사용자가 제공한 작업 내용`)
-- 대상 구현자(`java-spring-coder` 또는 `python-pipeline-coder`)가 변경한 파일 목록과 변경 내용
+- 대상 구현자가 변경한 파일 목록과 변경 내용
 - "변경이 실패 원인을 올바르게 수정했는지, 대상 레포의 실제 인증·이벤트·계층 계약을 위반하지 않는지 검토하라."
 - 참고 파일: 실패한 테스트와 관련 실제 구현 계약
 
@@ -56,7 +56,7 @@ description: "ZETTY 테스트 실패를 원인 분석·수정·검토(최대 3�
 
 - reviewer가 **BLOCKING 없음** → PASS, Step 2로
 - reviewer가 **BLOCKING 있음**:
-  - iteration < 3 → 대상 구현자(`java-spring-coder` 또는 `python-pipeline-coder`)를 BLOCKING findings와 함께 재호출 → 1-B 반복
+  - iteration < 3 → 대상 구현자에게 차단 사유와 근거를 전달하고 1-B 반복
   - iteration = 3 → 같은 위임 루프를 종료하고 주 세션이 근거를 판단합니다. 직접 해결 가능한 결함을 처리하고 실제로 막힌 부분만 아래 형식으로 보고합니다
 
 ---
@@ -131,12 +131,12 @@ description: "ZETTY 테스트 실패를 원인 분석·수정·검토(최대 3�
 
 ## 참고 코드와 모니터링 적용
 
-관측/전달 관련 실패는 backend/docs/monitoring-design.md와 설치된 공통 기준을 읽고 인증 거부·감사 저장 실패·전달 실패·분석 실패를 구분한다. Health UP으로 실패 테스트를 대체하지 않는다. 고정 Clock/필터 wiring/실제 PG·Redis·HTTP 중 어느 경계의 실패인지 보고하고, 이전 시도의 늦은 완료·CallerRunsPolicy·rollback·unknown을 정상으로 바꾸어 통과시키지 않는다. 승인된 변경의 실패 재현과 회귀만 수행하고 문서 수정에 무관한 런타임 검증을 추가하지 않는다.
+관측 실패는 프록시 요청 전달, 앱의 로그 기록, Alloy 수집, Loki 적재, UBA 분석, Grafana 알림 중 어디에서 발생했는지 확인한다. 요청 ID와 작업 ID를 필요한 구간에서 대조하고, 상태·시간·스크립트 결과로 확인한 범위를 적는다. Health UP은 별도 기동 확인으로 보고한다. 승인된 변경의 실패 재현과 회귀 검사만 수행한다.
 
 ## 구조와 작업 범위
 
-[현재 선택한 구조와 작업 경계](../../references/system-design.md)를 먼저 읽는다. 목표는 서버 세션을 사용하는 단일 backend(네 Gradle 모듈, 실행 앱 하나)와 uba-analyzer, PostgreSQL이다. 실제 구현은 단계별로 확인한다. 기존 Auth/API/BFF·MySQL 코드를 목표 구조가 구현됐다는 증거로 쓰거나, 기존 JWT 기능을 반드시 보존할 목표로 취급하지 않는다.
+[현재 구조와 작업 경계](../../references/system-design.md)를 먼저 읽는다. 실패를 소유한 Backend, 인프라 또는 UBA 저장소의 설정과 코드를 확인한다.
 
 사용자와 변경 이유·흐름·대상 파일·검증 방법을 먼저 정하고 승인한 단계만 구현한다. 같은 범위의 승인을 반복 요청하지 않는다. 설계·문서·에이전트 구성 요청은 실행 코드·SQL·의존성·Compose·데이터 변경이나 서비스/공격/유료 API 실행 권한이 아니다. trust-chain-server 원본은 읽기 전용이다.
 
-경로는 워크스페이스 기준이다. 개별 clone에서는 자기 README와 실제 파일을 먼저 확인하고 없는 형제 레포가 필요한 검증만 미실행으로 남긴다. 삭제된 log-pipeline 런타임·계약·테스트를 복원하지 않는다. Java 전달 작업은 backend, Python 수신·집계·Jev·보고서는 uba-analyzer가 소유한다.
+경로는 워크스페이스 기준이다. 개별 clone에서는 해당 README와 실제 파일을 먼저 확인하고, 없는 형제 저장소가 필요한 검증만 미실행으로 남긴다. Backend는 로그 생성, 인프라는 파일 수집과 관제, Java UBA Worker는 집계와 판정을 맡는다.

@@ -1,0 +1,32 @@
+@startuml
+skinparam defaultFontName Malgun Gothic
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam sequenceParticipantBackgroundColor #E1EEFF
+skinparam sequenceParticipantBorderColor #4995FF
+title ZETTY · Nginx와 Backend 로그를 요청 ID로 대조
+autonumber
+actor "로컬 브라우저" as Browser
+participant "Nginx" as Nginx
+participant "Backend" as Backend
+participant "Backend 보안 로그" as SecurityLog
+participant "Nginx 접근 로그" as EdgeLog
+participant "Alloy" as Alloy
+database "Loki" as Loki
+participant "Grafana Explore" as Grafana
+
+Browser -> Nginx : 정상 GET /api/v1.0/auth/csrf
+Nginx -> Backend : 프록시 전달
+Backend -> SecurityLog : HTTP_ACCESS와 request_id 기록
+Backend --> Nginx : HTTP 응답과 X-Request-ID
+Nginx --> Browser : HTTP 응답
+Nginx -> EdgeLog : edge_request_id와 응답의 request_id 기록
+Alloy -> SecurityLog : 보안 파일 읽기
+Alloy -> EdgeLog : 접근 파일 읽기
+Alloy -> Loki : 서로 다른 스트림에 적재
+Grafana -> Loki : 두 스트림에서 동일 request_id 조회
+note over SecurityLog,EdgeLog
+  Backend 응답 ID가 있는 요청을 대조한다.
+  두 파일의 행은 같은 HTTP 요청을 서로 다른 위치에서 관측한 것이다.
+end note
+@enduml
