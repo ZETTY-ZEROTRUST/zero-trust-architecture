@@ -23,6 +23,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:?Set ZETTY_LOG_ROOT}/uba"
+        target: /var/log/zetty-uba
+        read_only: true
       - alloy_data:/var/lib/alloy
 
   loki:
@@ -45,6 +49,7 @@ services:
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
       - ./grafana/datasources/loki.yaml:/etc/grafana/provisioning/datasources/loki.yaml:ro
+      - ./grafana/alerting/uba.yaml:/etc/grafana/provisioning/alerting/uba.yaml:ro
       - grafana_data:/var/lib/grafana
     networks:
       - default

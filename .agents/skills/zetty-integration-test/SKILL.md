@@ -24,9 +24,9 @@ description: "승인된 ZETTY 로컬 통합 테스트를 실제 owner 절차에 
 사용자가 지정한 케이스·명령·실패 결과가 있으면 그것을 선택합니다. 없으면 대상 변경과 owner README에서 해당 테스트를 찾습니다.
 
 - backend: 실제 존재하는 변경 모듈 테스트. PostgreSQL SQL·잠금·중복 계약은 승인된 전용 PostgreSQL에서 검증한다.
-- uba-analyzer: 실제 구현된 수신·멱등성·집계·분석·보고서 테스트와 선택자. README만 있으면 실행 미구현으로 보고한다.
-- attack-simulation: `README.md`의 현재 두 시나리오와 앞으로 구현될 실제 runner. 삭제된 `scenarios/v2/`·`load/`를 실행 경로로 안내하지 않는다. 정의만 있고 runner가 없으면 실행 미구현으로 보고한다.
-- Compose: `compose/README.md`와 local-runtime-design.md를 대조한다. 구형 Compose는 제거했으며 새 구성이 없으면 해당 검증은 SKIP이다.
+- uba-analyzer: 실제 테스트를 확인해 Loki tail, 제한된 집계, 분석 작업 저장·판정의 영향을 검증한다.
+- 평가 자료: 저장한 관측 입력과 합성 대조군을 사용해 분석 계약을 검증한다. 실제 인프라 경로의 정상 동작은 승인 범위에서 정상 요청 한 건으로 확인한다.
+- Compose: `compose/README.md`와 `docs/local-runtime-design.md`를 대조하고 개발 Compose, 모니터링 Compose, 선택적 UBA 확장 중 해당 파일을 확인한다.
 
 서로 다른 실행 대상 중 선택이 필요한 경우에만 사용 가능한 질문 도구 또는 일반 질문으로 필요한 범위를 확인합니다. 이미 지정된 케이스를 재확인하지 않습니다.
 
@@ -108,12 +108,12 @@ FAIL이 있으면 `docker logs <컨테이너>`의 관련 구간에서 비밀·�
 
 ## 참고 코드와 모니터링 적용
 
-backend/docs/reference-adoption.md R24와 monitoring-design.md의 해당 인수 기준을 사용한다. 실제 HTTP 쿠키·CSRF·세션 회수·객체 인가 및 필터 순서/중복, 실제 PG의 원자성/거부 rollback/권한, 요청 ID·시각 연결을 검사한다. 단일 worker의 중단/재시작·포화·늦은 완료·ACK 유실, UBA/Jev 중단 중 수신/기록과 복구 후 대기 해소를 구분한다. required DB/Redis readiness, 공개 health 상세 비노출, idle/unknown/no-history를 검사한다. unit/integration/실제 모델 평가를 별도로 보고한다. 실제 task/환경과 승인 범위가 없으면 해당 항목만 SKIP하며 문서 요청으로 서비스를 실행하지 않는다.
+변경된 경계를 중심으로 HTTP 세션·인가, PostgreSQL 원자성과 권한, Nginx·Backend의 요청 ID 연결을 확인한다. 로그 수집, UBA 작업 저장, Jev 응답, WARN 적재와 Grafana 알림은 별도 검증으로 기록한다. 단위 검사, 통합 검사와 실제 모델 평가는 결과를 분리한다. 실제 테스트 명령과 환경이 없는 검증만 미실행으로 남긴다.
 
 ## 구조와 작업 범위
 
-[현재 선택한 구조와 작업 경계](../../references/system-design.md)를 먼저 읽는다. 목표는 서버 세션을 사용하는 단일 backend(네 Gradle 모듈, 실행 앱 하나)와 uba-analyzer, PostgreSQL이다. 실제 구현은 단계별로 확인한다. 기존 Auth/API/BFF·MySQL 코드를 목표 구조가 구현됐다는 증거로 쓰거나, 기존 JWT 기능을 반드시 보존할 목표로 취급하지 않는다.
+[현재 구조와 작업 경계](../../references/system-design.md)를 먼저 읽는다. 실행 경로의 동작은 현재 Compose와 Backend·UBA 저장소의 코드 또는 해당 테스트에서 확인한다.
 
 사용자와 변경 이유·흐름·대상 파일·검증 방법을 먼저 정하고 승인한 단계만 구현한다. 같은 범위의 승인을 반복 요청하지 않는다. 설계·문서·에이전트 구성 요청은 실행 코드·SQL·의존성·Compose·데이터 변경이나 서비스/공격/유료 API 실행 권한이 아니다. trust-chain-server 원본은 읽기 전용이다.
 
-경로는 워크스페이스 기준이다. 개별 clone에서는 자기 README와 실제 파일을 먼저 확인하고 없는 형제 레포가 필요한 검증만 미실행으로 남긴다. 삭제된 log-pipeline 런타임·계약·테스트를 복원하지 않는다. Java 전달 작업은 backend, Python 수신·집계·Jev·보고서는 uba-analyzer가 소유한다.
+경로는 워크스페이스 기준이다. 개별 clone에서는 해당 README와 실제 파일을 먼저 확인하고, 없는 형제 저장소가 필요한 검증만 미실행으로 남긴다. Backend는 보안 로그 생성, 인프라는 파일 수집과 관제, Java UBA Worker는 집계와 판정을 맡는다.

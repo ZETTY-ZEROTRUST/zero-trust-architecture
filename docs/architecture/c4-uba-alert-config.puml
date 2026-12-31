@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Malgun Gothic
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam objectBackgroundColor #E1EEFF
+skinparam objectBorderColor #4995FF
+skinparam arrowColor #455F78
+title C4 · UBA 의심 판정 알림의 실제 설정
+
+object "UBA 탐지 로그" as File {
+  파일 = zetty-detection.log
+  eventType = ANOMALY_DETECTED
+  verdict = SUSPICIOUS
+  alertSchemaVersion = "2"
+}
+
+package "Alloy · config.alloy" {
+  object "loki.source.file.uba_detection" as Source {
+    __path__ = /var/log/zetty-uba/zetty-detection.log
+    service = zetty-uba
+    stream = detection
+  }
+  object "loki.write.local" as Writer {
+    endpoint = http://loki:3100/loki/api/v1/push
+  }
+}
+
+object "Loki · 수집된 탐지 스트림" as LokiStore {
+  service = zetty-uba
+  stream = detection
+}
+
+package "Grafana · provisioning" {
+  object "datasources/loki.yaml" as DS {
+    uid = zetty-loki
+    url = http://loki:3100
+  }
+  object "alerting/uba.yaml · 규칙 A" as QueryA {
+    rule = zetty-uba-suspicious
+    window = 5m
+    filter = ANOMALY_DETECTED / SUSPICIOUS / "2"
+    query = count_over_time + 그룹 합계
+  }
+  object "alerting/uba.yaml · 조건 B" as ConditionB {
+    조건 = A > 0
+    interval = 20s
+    for = 0s
+  }
+}
+
+File --> Source : 파일 읽기
+Source --> Writer : forward_to
+Writer --> LokiStore : push
+QueryA --> DS : datasourceUid
+DS --> LokiStore : LogQL 조회
+ConditionB --> QueryA : expression A
+
+legend bottom
+  애플리케이션 클래스 대신 인프라 선언과 설정 키를 확대한 코드 뷰다.
+  UBA 운영 로그는 다른 스트림이며 이 알림의 집계 대상에서 제외된다.
+endlegend
+@enduml

@@ -1,0 +1,62 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: ZETTY UBA
+    folder: ZETTY Security
+    interval: 20s
+    rules:
+      - uid: zetty-uba-suspicious
+        title: UBA suspicious verdict
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: zetty-loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              datasource:
+                type: loki
+                uid: zetty-loki
+              editorMode: code
+              expr: >-
+                sum by (jobId, userId, auditSessionKey, observedPeerIp, forwardedClaimSample)
+                (count_over_time({service="zetty-uba",stream="detection"}
+                | json | __error__="" | eventType="ANOMALY_DETECTED"
+                | verdict="SUSPICIOUS" | alertSchemaVersion="2" [5m])) or vector(0)
+              queryType: instant
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              type: threshold
+              refId: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  query:
+                    params: [B]
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: 'UBA review: userId={{ $labels.userId }}, auditSessionKey={{ $labels.auditSessionKey }}, peer={{ $labels.observedPeerIp }}, claimedXFF={{ $labels.forwardedClaimSample }}'
+          description: 'jobId={{ $labels.jobId }}. peer is Nginx-observed and may be a Docker hop; claimedXFF is client-controlled.'
+        labels:
+          component: zetty-uba
+          severity: warning
+        isPaused: false

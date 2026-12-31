@@ -55,3 +55,39 @@ loki.write "local" {
     url = "http://loki:3100/loki/api/v1/push"
   }
 }
+
+loki.source.file "uba_detection" {
+  targets = [
+    {
+      __path__ = "/var/log/zetty-uba/zetty-detection.log",
+      service  = "zetty-uba",
+      stream   = "detection",
+    },
+  ]
+
+  file_match {
+    enabled     = true
+    sync_period = "5s"
+  }
+
+  tail_from_end = false
+  forward_to    = [loki.write.local.receiver]
+}
+
+loki.source.file "uba_operations" {
+  targets = [
+    {
+      __path__ = "/var/log/zetty-uba/zetty-operations.log",
+      service  = "zetty-uba",
+      stream   = "operations",
+    },
+  ]
+
+  file_match {
+    enabled     = true
+    sync_period = "5s"
+  }
+
+  tail_from_end = false
+  forward_to    = [loki.write.local.receiver]
+}

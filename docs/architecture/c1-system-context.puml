@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+!include <C4/C4_Context>
+skinparam defaultFontName Malgun Gothic
+skinparam backgroundColor white
+skinparam shadowing false
+title C1 · ZETTY 로컬 인프라 시스템 컨텍스트
+LAYOUT_TOP_DOWN()
+UpdateElementStyle("external_system", $bgColor="#576574", $fontColor="#FFFFFF")
+
+Person(customer, "고객 / 관리자", "정책금융 API와 개발용 Swagger 사용")
+Person(analyst, "보안 관제 담당자", "접근 로그 및 분석 경보 검토")
+System(infra, "ZETTY 로컬 인프라", "HTTP 진입점, 서비스 배치, 데이터·로그 보관 및 관제")
+System_Ext(backend, "ZETTY Backend", "인증·인가, 신청서 조회, 보안 로그 생성")
+System_Ext(uba, "ZETTY UBA Analyzer", "세션별 행동 집계, 판정 및 탐지 이벤트 기록")
+System_Ext(jev, "TypeSafe Jev", "행동 집계 판정 API")
+
+Rel_D(customer, infra, "API와 Swagger 요청", "Nginx")
+Rel_D(analyst, infra, "Grafana Explore와 Alerting 접속", "Nginx /grafana/")
+Rel_D(infra, backend, "API 요청 전달, 업무 DB·Redis 제공")
+Rel_R(backend, infra, "보안·운영 로그 제공", "파일")
+Rel_R(uba, infra, "보안 로그 구독, 판정 저장, 운영·탐지 로그 제공")
+Rel_D(uba, jev, "최소 행동 집계로 판정 요청", "HTTPS · 활성화 시")
+@enduml
