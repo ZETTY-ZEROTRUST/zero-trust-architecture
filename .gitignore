@@ -24,4 +24,11 @@ crash.*.log
 .idea/
 .vscode/
 
+# Local Compose secrets and generated access logs
+compose/dev/.env
+compose/dev/logs/
+
 # 주의: .terraform.lock.hcl 은 커밋함 (provider 버전 고정)
+
+# UBA container database credentials
+compose/monitoring/.uba-db.env
