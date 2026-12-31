@@ -1,0 +1,56 @@
+services:
+  uba-db:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:${ZETTY_UBA_DB_PORT:-25432}:5432"
+    environment:
+      POSTGRES_DB: zetty_uba
+      POSTGRES_USER: zetty_uba
+      POSTGRES_PASSWORD: "${ZETTY_UBA_DB_PASSWORD:?Run ./up-uba.sh to initialize UBA settings}"
+    volumes:
+      - uba_postgres_data:/var/lib/postgresql/data
+      - ../../../../uba-analyzer/db/ddl/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U zetty_uba -d zetty_uba"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    networks:
+      - uba_database
+      - uba_pgadmin
+
+  uba:
+    build:
+      context: ../../../../uba-analyzer
+    depends_on:
+      loki:
+        condition: service_started
+      uba-db:
+        condition: service_healthy
+    env_file:
+      - ../../../../uba-analyzer/.env
+    environment:
+      UBA_DB_URL: jdbc:postgresql://uba-db:5432/zetty_uba
+      UBA_DB_USER: zetty_uba
+      UBA_DB_PASSWORD: "${ZETTY_UBA_DB_PASSWORD:?Run ./up-uba.sh to initialize UBA settings}"
+      UBA_LOKI_URL: http://loki:3100
+      UBA_DETECTION_LOG_FILE: /var/log/zetty-uba/zetty-detection.log
+      UBA_OPERATIONS_LOG_FILE: /var/log/zetty-uba/zetty-operations.log
+      UBA_JEV_ENABLED: "${UBA_JEV_ENABLED:-false}"
+      UBA_JEV_PARALLELISM: "${UBA_JEV_PARALLELISM:-1}"
+      UBA_DAILY_ENABLED: "${UBA_DAILY_ENABLED:-false}"
+    volumes:
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:?Set ZETTY_LOG_ROOT}/uba"
+        target: /var/log/zetty-uba
+    networks:
+      - default
+      - uba_database
+
+networks:
+  uba_database:
+    internal: true
+  uba_pgadmin: {}
+
+volumes:
+  uba_postgres_data:
