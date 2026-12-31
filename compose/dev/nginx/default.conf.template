@@ -3,6 +3,7 @@ log_format zetty_access escape=json
     '"edge_request_id":"$request_id",'
     '"request_id":"$upstream_http_x_request_id",'
     '"peer_ip":"$remote_addr",'
+    '"forwarded_claim":"$http_x_forwarded_for",'
     '"method":"$request_method",'
     '"status":$status,'
     '"duration_seconds":$request_time}';
@@ -43,5 +44,8 @@ server {
         proxy_set_header Forwarded "";
         proxy_set_header X-Forwarded-For "";
         proxy_set_header X-Real-IP "";
+        # Telemetry only: the claim is client-controlled; the peer is observed by Nginx.
+        proxy_set_header X-Zetty-Forwarded-Claim $http_x_forwarded_for;
+        proxy_set_header X-Zetty-Observed-Peer $remote_addr;
     }
 }

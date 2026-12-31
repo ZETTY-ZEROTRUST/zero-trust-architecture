@@ -27,12 +27,43 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
 
+  backend:
+    build:
+      context: ../../../../backend
+      dockerfile: bootstrap-app/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/zetty_backend
+      SPRING_DATASOURCE_USERNAME: zetty_admin
+      SPRING_DATASOURCE_PASSWORD: "${ZETTY_DB_PASSWORD:?Set ZETTY_DB_PASSWORD to the existing PostgreSQL password}"
+      ZETTY_REDIS_HOST: redis
+      ZETTY_BACKEND_PORT: "80"
+      ZETTY_AUDIT_HMAC_SECRET: "${ZETTY_AUDIT_HMAC_SECRET:?Set ZETTY_AUDIT_HMAC_SECRET}"
+      ZETTY_LOG_FILE: /var/log/zetty/zetty-backend.log
+      ZETTY_SECURITY_LOG_FILE: /var/log/zetty/zetty-security.log
+      ZETTY_SWAGGER_ENABLED: "${ZETTY_SWAGGER_ENABLED:-true}"
+      # Public test key for deterministic synthetic loan data only.
+      LOAN_SEED_KEY_BASE64: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    volumes:
+      - type: bind
+        source: "${ZETTY_LOG_ROOT:?Set ZETTY_LOG_ROOT}/backend"
+        target: /var/log/zetty
+        bind:
+          create_host_path: false
+
   nginx:
     image: nginx:1.30.9-alpine
+    depends_on:
+      backend:
+        condition: service_started
     ports:
       - "127.0.0.1:${ZETTY_NGINX_PORT:-8080}:80"
     environment:
-      ZETTY_BACKEND_UPSTREAM: "${ZETTY_BACKEND_UPSTREAM:-host.docker.internal:8082}"
+      ZETTY_BACKEND_UPSTREAM: "${ZETTY_BACKEND_UPSTREAM:-backend:80}"
       NGINX_ENVSUBST_FILTER: "^ZETTY_BACKEND_UPSTREAM$$"
     volumes:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
